@@ -4,6 +4,7 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y \
     ffmpeg \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
@@ -11,8 +12,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-ENV OPENAI_API_KEY=${OPENAI_API_KEY}
-ENV GITHUB_TOKEN=${GITHUB_TOKEN}
+ENV OPENAI_API_KEY=${OPENAI_API_KEY:-}
+ENV GITHUB_TOKEN=${GITHUB_TOKEN:-}
+ENV MODEL_NAME=${MODEL_NAME:-gpt-4o-mini}
 
 EXPOSE 8501
 
