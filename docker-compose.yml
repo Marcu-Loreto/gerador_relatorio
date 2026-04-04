@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  gerador-relatorio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gerador-relatorio:latest
+    container_name: gerador-relatorio
+    ports:
+      - "8501:8501"
+    env_file:
+      - .dockerenv
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - GITHUB_TOKEN=${GITHUB_TOKEN}
+      - MODEL_NAME=gpt-4o-mini
+      - TEMPERATURE=0.7
+    volumes:
+      - uploads:/app/uploads
+      - relatorios:/app/relatorios
+      - resultado_testes:/app/resultado_testes
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "traefik.enable=false"
+      - "com.portainer.view=details"
+      - "com.portainer.access=public"
+
+volumes:
+  uploads:
+    driver: local
+  relatorios:
+    driver: local
+  resultado_testes:
+    driver: local
