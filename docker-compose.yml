@@ -18,6 +18,8 @@ services:
       - uploads:/app/uploads
       - relatorios:/app/relatorios
       - resultado_testes:/app/resultado_testes
+    networks:
+      - minha_rede
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8501"]
@@ -33,3 +35,8 @@ volumes:
     driver: local
   resultado_testes:
     driver: local
+
+networks:
+  minha_rede:
+    name: minha_rede
+    external: true
