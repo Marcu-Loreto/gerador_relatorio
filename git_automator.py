@@ -13,6 +13,11 @@ import urllib.error
 import json
 from pathlib import Path
 
+# Carregar variáveis do .env
+from dotenv import load_dotenv
+
+load_dotenv()
+
 
 def run(cmd, capture=True):
     """Executa comando shell"""
