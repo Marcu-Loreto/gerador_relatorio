@@ -112,6 +112,11 @@ def setup_git_remote(token, repo_name, username="Marcu-Loreto"):
         print(f"   ✅ Remote configurado: {remote_url}")
         return True
     else:
+        # Tentar setar URL se remote já existe
+        code2, out2, err2 = run(f"git remote set-url origin {remote_url}")
+        if code2 == 0:
+            print(f"   ✅ Remote atualizado: {remote_url}")
+            return True
         print(f"   ❌ Erro ao configurar remote: {err}")
         return False
 
