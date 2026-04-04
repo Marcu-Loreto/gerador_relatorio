@@ -21,6 +21,14 @@ services:
     networks:
       - minha_rede
     restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.gerador-relatorio.rule=Host(`gerador-relatorio.etechats.com.br`)"
+      - "traefik.http.services.gerador-relatorio.loadbalancer.server.port=8501"
+      - "traefik.http.routers.gerador-relatorio.service=gerador-relatorio"
+      - "traefik.http.routers.gerador-relatorio.tls.certresolver=letsencryptresolver"
+      - "traefik.http.routers.gerador-relatorio.entrypoints=websecure"
+      - "traefik.http.routers.gerador-relatorio.tls=true"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8501"]
       interval: 30s
