@@ -9,8 +9,6 @@ services:
     container_name: gerador-relatorio
     ports:
       - "8501:8501"
-    env_file:
-      - .dockerenv
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - GITHUB_TOKEN=${GITHUB_TOKEN}
@@ -27,10 +25,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-    labels:
-      - "traefik.enable=false"
-      - "com.portainer.view=details"
-      - "com.portainer.access=public"
 
 volumes:
   uploads:
