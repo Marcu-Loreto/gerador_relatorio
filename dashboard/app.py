@@ -35,29 +35,196 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# ============= SESSION STATE INIT =============
-if "initialized" not in st.session_state:
-    st.session_state.initialized = True
-    st.session_state.report_processing_started = False
-    st.session_state.messages = []
-    st.session_state.user_name = None
-    st.session_state.conversation_stage = "greeting"
-    st.session_state.user_intent = None
-    st.session_state.report_data = {
-        "status": None,
-        "output": None,
-        "output_md": None,
-        "output_pdf": None,
-    }
-    st.session_state.uploaded_files = []
-    st.session_state.processed_doc_files = []
-    st.session_state.show_report_content = False
 
-    # Estados para UI/UX
-    st.session_state.report_history = []
-    st.session_state.current_step = "inicio"
-    st.session_state.generation_progress = 0
-    st.session_state.is_generating = False
+# ============= LOCALSTORAGE FOR PERSISTENCE =============
+def load_from_localstorage():
+    """Load conversation state from browser localStorage"""
+    st.markdown(
+        """
+    <script>
+    function loadState() {
+        const saved = localStorage.getItem('agent_conversation_state');
+        if (saved) {
+            try {
+                window.parent.postMessage({type: 'streamlit:setComponentValue', value: saved}, '*');
+            } catch(e) {}
+        }
+    }
+    window.addEventListener('load', loadState);
+    </script>
+    """,
+        unsafe_allow_html=True,
+    )
+
+
+def save_to_localstorage(state_dict):
+    """Save conversation state to browser localStorage"""
+    import json
+
+    state_json = json.dumps(state_dict, default=str)
+    st.markdown(
+        f"""
+        <script>
+        localStorage.setItem('agent_conversation_state', `{state_json}`);
+        </script>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def load_from_localstorage_js():
+    """JavaScript to load state from localStorage"""
+    return """
+    <script>
+    function getLocalStorageState() {
+        var saved = localStorage.getItem('agent_conversation_state');
+        if (saved) {
+            try {
+                window.parent.postMessage({type: 'streamlit:setComponentValue', value: saved}, '*');
+            } catch(e) {}
+        }
+    }
+    getLocalStorageState();
+    </script>
+    """
+
+
+def clear_localstorage():
+    """Clear localStorage"""
+    st.markdown(
+        """
+        <script>
+        localStorage.removeItem('agent_conversation_state');
+        </script>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ============= SESSION STATE INIT =============
+def initialize_session():
+    """Initialize session state with LocalStorage persistence"""
+    if "initialized" not in st.session_state:
+        st.session_state.initialized = True
+        st.session_state.report_processing_started = False
+        st.session_state.messages = []
+        st.session_state.user_name = None
+        st.session_state.conversation_stage = "greeting"
+        st.session_state.user_intent = None
+        st.session_state.report_data = {
+            "status": None,
+            "output": None,
+            "output_md": None,
+            "output_pdf": None,
+        }
+        st.session_state.uploaded_files = []
+        st.session_state.processed_doc_files = []
+        st.session_state.show_report_content = False
+        st.session_state.report_history = []
+        st.session_state.current_step = "inicio"
+        st.session_state.generation_progress = 0
+        st.session_state.is_generating = False
+        st.session_state.conversation_history = []
+
+        # Try to restore from localStorage
+        try:
+            import json
+
+            st.markdown(
+                """
+            <script>
+            var saved = localStorage.getItem('agent_conversation_state');
+            if (saved) {
+                try {
+                    var data = JSON.parse(saved);
+                    window.parent.postMessage({type: 'streamlit:setComponentValue', value: saved}, '*');
+                } catch(e) {}
+            }
+            </script>
+            """,
+                unsafe_allow_html=True,
+            )
+        except:
+            pass
+        st.session_state.is_generating = False
+        st.session_state.conversation_history = []
+
+
+def restore_from_localstorage():
+    """Show button to restore conversation from localStorage"""
+    st.markdown(
+        """
+    <script>
+    function checkLocalStorage() {
+        var saved = localStorage.getItem('agent_conversation_state');
+        if (saved) {
+            try {
+                var data = JSON.parse(saved);
+                if (data.messages && data.messages.length > 0) {
+                    document.getElementById('restoreBtn')?.style?.display = 'block';
+                }
+            } catch(e) {}
+        }
+    }
+    setTimeout(checkLocalStorage, 1000);
+    </script>
+    <button id="restoreBtn" style="display:none; background:#4CAF50; color:white; padding:10px 20px; border:none; border-radius:5px; cursor:pointer; margin:10px 0;">
+        🔄 Restaurar conversa anterior
+    </button>
+    """,
+        unsafe_allow_html=True,
+    )
+
+
+initialize_session()
+
+
+# ============= LOCALSTORAGE AUTO-RESTORE =============
+def setup_localstorage_restore():
+    """Setup auto-restore from localStorage on page load"""
+    st.markdown(
+        """
+    <script>
+    (function() {
+        setTimeout(function() {
+            var saved = localStorage.getItem('agent_conversation_state');
+            if (saved && saved.length > 10) {
+                try {
+                    var data = JSON.parse(saved);
+                    if (data.conversation_stage && data.conversation_stage !== 'greeting') {
+                        var container = document.querySelector('.main') || document.body;
+                        var btn = document.createElement('button');
+                        btn.id = 'restore_btn';
+                        btn.innerHTML = '🔄 Continuar conversa anterior';
+                        btn.style.cssText = 'background:#2196F3; color:white; padding:12px 24px; border:none; border-radius:8px; cursor:pointer; margin:15px; font-size:14px;';
+                        btn.onclick = function() {
+                            window.location.href = window.location.href + (window.location.href.includes('?') ? '&' : '?') + 'restore=true';
+                        };
+                        var existing = document.getElementById('restore_btn');
+                        if (!existing && data.messages && data.messages.length > 0) {
+                            var mainContent = document.querySelector('.stApp');
+                            if (mainContent) {
+                                var div = document.createElement('div');
+                                div.style.cssText = 'padding:10px; margin-bottom:10px;';
+                                div.appendChild(btn);
+                                mainContent.insertBefore(div, mainContent.firstChild);
+                            }
+                        }
+                    }
+                } catch(e) {
+                    console.log('LocalStorage restore error:', e);
+                }
+            }
+        }, 800);
+    })();
+    </script>
+    """,
+        unsafe_allow_html=True,
+    )
+
+
+setup_localstorage_restore()
+
 
 # ============= CUSTOM CSS =============
 st.markdown(
@@ -159,10 +326,10 @@ def get_last_ai_message(messages) -> str:
 
 # ============= AGENT PROCESSING =============
 def process_agent_message(user_input: str) -> str:
-    """Process message through agent system (with caching)"""
+    """Process message through agent system (with context from history)"""
     from agents.agent_system import process_message
 
-    # Build current state from session
+    # Build current state from session WITH context
     current_state = {
         "messages": [],
         "user_name": st.session_state.user_name,
@@ -174,10 +341,11 @@ def process_agent_message(user_input: str) -> str:
         "report_output_md": st.session_state.report_data.get("output_md"),
         "report_output_pdf": st.session_state.report_data.get("output_pdf"),
         "selected_model": st.session_state.get("selected_model", "gpt-4o-mini"),
+        "conversation_history": st.session_state.get("conversation_history", []),
         "error": None,
     }
 
-    # Add messages to state
+    # Add messages to state (full context for humanization)
     for msg in st.session_state.messages:
         if msg["role"] == "user":
             from langchain_core.messages import HumanMessage
@@ -187,9 +355,6 @@ def process_agent_message(user_input: str) -> str:
             from langchain_core.messages import AIMessage
 
             current_state["messages"].append(AIMessage(content=msg["content"]))
-
-    # DEBUG: Print current report_data to check what's being passed
-    # print(f"DEBUG report_data before: {current_state.get('report_data')}")
 
     # Process through agent
     result = process_message(user_input, current_state)
@@ -205,7 +370,6 @@ def process_agent_message(user_input: str) -> str:
         last_msg = messages[-1]
         response = last_msg.content if hasattr(last_msg, "content") else str(last_msg)
 
-        # Verificar se a mensagem tem identificação de agente
         if hasattr(last_msg, "additional_kwargs"):
             agent_info = last_msg.additional_kwargs.get("agent_name")
             if agent_info:
@@ -255,6 +419,30 @@ def process_agent_message(user_input: str) -> str:
     )
     st.session_state.user_intent = new_state.get(
         "user_intent", st.session_state.user_intent
+    )
+
+    # Update conversation history for context
+    history = st.session_state.get("conversation_history", [])
+    history.append(
+        {
+            "user": user_input,
+            "assistant": response,
+            "stage": st.session_state.conversation_stage,
+            "timestamp": datetime.now().isoformat(),
+        }
+    )
+    st.session_state.conversation_history = history[-20:]  # Keep last 20 exchanges
+
+    # Save to localStorage for persistence
+    save_to_localstorage(
+        {
+            "messages": st.session_state.messages,
+            "user_name": st.session_state.user_name,
+            "conversation_stage": st.session_state.conversation_stage,
+            "user_intent": st.session_state.user_intent,
+            "conversation_history": st.session_state.conversation_history,
+            "report_data": st.session_state.report_data,
+        }
     )
 
     # Update report data
@@ -469,18 +657,12 @@ def render_sidebar():
                     with st.spinner("Analisando documento e coletando informações..."):
                         response = process_agent_message(user_msg)
 
-                    if response:
-                        st.session_state.messages.append(
-                            {
-                                "role": "assistant",
-                                "content": response,
-                                "timestamp": datetime.now().isoformat(),
-                            }
-                        )
+                    # As mensagens já são adicionadas pelo process_agent_message
+                    # Não precisa adicionar manualmente
 
-                        st.toast(
-                            "📋 Documento analisado! Responda às perguntas.", icon="✅"
-                        )
+                    st.toast(
+                        "📋 Documento analisado! Responda às perguntas.", icon="✅"
+                    )
 
                     st.rerun()
 
@@ -514,6 +696,8 @@ def render_chat():
             st.session_state.uploaded_files = []
             st.session_state.processed_doc_files = []
             st.session_state.report_processing_started = False
+            st.session_state.conversation_history = []
+            clear_localstorage()
             st.rerun()
 
     # Welcome message
@@ -533,9 +717,36 @@ def render_chat():
         )
         st.markdown("---")
 
-    # Display messages
+    # Display messages (filter out echo/repeated messages)
     for msg in st.session_state.messages:
-        if msg["role"] == "user":
+        # Skip messages that are echoes of user input
+        content = msg.get("content", "")
+        role = msg.get("role", "")
+
+        # Skip if message appears to be echoing the user
+        skip_patterns = [
+            "você disse",
+            "you said",
+            "então você",
+            "como mencionado",
+            "como dito",
+            "conforme dito",
+            "entendi que você",
+            "percebi que você",
+        ]
+
+        should_skip = False
+        if role == "assistant":
+            content_lower = content.lower()
+            for pattern in skip_patterns:
+                if pattern in content_lower:
+                    should_skip = True
+                    break
+
+        if should_skip:
+            continue
+
+        if role == "user":
             with st.chat_message("user", avatar="👤"):
                 st.markdown(msg["content"])
         else:
@@ -548,6 +759,10 @@ def render_chat():
                 "router": ("Direcionador", "#FF9800"),
                 "report generator": ("Agente de Relatórios", "#4CAF50"),
             }
+
+            # Se agente não é um dos conhecidos, pular (não mostrar)
+            if agent_key not in agent_names:
+                continue
 
             agent_name, agent_color = agent_names.get(agent_key, ("Agente", "#9c27b0"))
 

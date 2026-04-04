@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """State definitions for the multi-agent system"""
 
-from typing import TypedDict, Optional, Dict, List
+from typing import TypedDict, Optional, Dict, List, Any
 from langchain_core.messages import BaseMessage
 
 
@@ -20,4 +20,5 @@ class AgentState(TypedDict):
     report_status: Optional[str]
     report_output: Optional[str]
     selected_model: Optional[str]
+    conversation_history: List[Dict[str, Any]]
     error: Optional[str]

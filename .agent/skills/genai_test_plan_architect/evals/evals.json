@@ -1,0 +1,129 @@
+{
+  "skill_name": "genai-test-plan-architect",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Crie um plano de testes para um chatbot de atendimento ao cliente do governo. O sistema responde perguntas sobre programas sociais, usa RAG com base de conhecimento oficial, e tem guardrails para evitar信息 inválidas. Documento anexado: PRD com requisitos principais.",
+      "expected_output": "Plano de testes completo com análise do sistema, estratégia, matriz de cobertura e casos de teste estruturados",
+      "files": ["prd_chatbot_governo.txt"],
+      "assertions": [
+        {
+          "name": "plano_contem_analise_sistema",
+          "type": "contains",
+          "expected": "Análise do Sistema",
+          "metadata": {}
+        },
+        {
+          "name": "plano_tem_estrategia",
+          "type": "contains",
+          "expected": "Estratégia de Testes",
+          "metadata": {}
+        },
+        {
+          "name": "plano_tem_matriz_cobertura",
+          "type": "contains",
+          "expected": "Matriz",
+          "metadata": {}
+        },
+        {
+          "name": "plano_tem_casos_teste",
+          "type": "contains",
+          "expected": "CT-",
+          "metadata": {}
+        },
+        {
+          "name": "plano_identifica_lacunas",
+          "type": "contains",
+          "expected": "Lacuna",
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Preciso de um plano de testes para um sistema RAG que usa documentos técnicos como base. O sistema deve recuperar informações de manuais e retornar respostas fundamentadas. Gere o plano focado em avaliação de RAG.",
+      "expected_output": "Plano de testes com foco em métricas RAG (fidelidade, recall, precisão de ranqueamento)",
+      "files": [],
+      "assertions": [
+        {
+          "name": "avalia_rag",
+          "type": "contains",
+          "expected": "RAG",
+          "metadata": {}
+        },
+        {
+          "name": "avalia_fidelidade",
+          "type": "contains",
+          "expected": "Fidelidade",
+          "metadata": {}
+        },
+        {
+          "name": "avalia_recall",
+          "type": "contains",
+          "expected": "Recall",
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Gere um plano de testes para um assistente virtual corporativo que tem acesso a ferramentas internas (buscar-emails, agendar-reuniao). Preciso testar segurança, multi-turno e integrações.",
+      "expected_output": "Plano com casos de teste para segurança, multi-turno e ferramentas",
+      "files": [],
+      "assertions": [
+        {
+          "name": "testa_seguranca",
+          "type": "contains",
+          "expected": "Segurança",
+          "metadata": {}
+        },
+        {
+          "name": "testa_multi_turno",
+          "type": "contains",
+          "expected": "Multi-turno",
+          "metadata": {}
+        },
+        {
+          "name": "testa_integracoes",
+          "type": "contains",
+          "expected": "Integraç",
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Crie um plano de testes para um chatbot de vendas. O sistema deve entender intenção do cliente, recomendar produtos, e converter leads. Não tenho documentação formal, só sei que é um chatbot para e-commerce.",
+      "expected_output": "Plano de testes que documenta lacunas encontradas e cria premissas baseadas em conhecimento genérico do sistema",
+      "files": [],
+      "assertions": [
+        {
+          "name": "documenta_lacunas",
+          "type": "contains",
+          "expected": "Lacuna",
+          "metadata": {}
+        },
+        {
+          "name": "cria_premissas",
+          "type": "contains",
+          "expected": "Premissa",
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Gere um plano de testes com matriz de cobertura e casos de teste para um sistema de chatbot que usa Claude como backend. O documento deve ter pelo menos 20 casos de teste cobrindo qualidade de resposta, segurança e UX.",
+      "expected_output": "Plano com matriz de cobertura e mínimo 20 casos de teste estruturados",
+      "files": [],
+      "assertions": [
+        {
+          "name": "tem_20_casos",
+          "type": "regex",
+          "expected": "CT-[0-9]{3,}",
+          "metadata": {"min_count": 20}
+        }
+      ]
+    }
+  ]
+}

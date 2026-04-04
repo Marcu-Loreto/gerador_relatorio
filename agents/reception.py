@@ -2,7 +2,7 @@
 """Reception agent module"""
 
 from datetime import datetime, timezone, timedelta
-from typing import Optional
+from typing import Optional, List, Dict, Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
@@ -32,42 +32,83 @@ def get_current_datetime_str() -> str:
 
 def extract_name_from_input(text: str) -> Optional[str]:
     """Extract name from user input"""
-    words = text.split()
-    for i, w in enumerate(words):
-        w_lower = w.lower().strip(".,!?")
-        if w_lower in ["meu", "sou", "chamo", "nome"]:
-            if i + 1 < len(words):
-                next_word = words[i + 1].strip(".,!?")
-                if len(next_word) > 1 and next_word.lower() not in ["não", "tenho"]:
-                    return next_word
+    text_lower = text.lower()
+
+    name_patterns = [
+        "me chamo ",
+        "chamo ",
+        "meu nome é ",
+        "sou o ",
+        "sou a ",
+        "meu nome ",
+        "nome ",
+        "tem ",
+    ]
+
+    for pattern in name_patterns:
+        if pattern in text_lower:
+            idx = text_lower.find(pattern) + len(pattern)
+            remaining = text[idx:].strip()
+            words = remaining.split()
+            if words:
+                name = words[0].strip(".,!?")
+                if len(name) > 1 and name.lower() not in ["não", "tenho", "um", "uma"]:
+                    return name.capitalize()
+
+    import re
+
+    match = re.search(r"sou\s+(?:o\s+|a\s+)?(\w+)", text_lower)
+    if match:
+        name = match.group(1)
+        if len(name) > 1:
+            return name.capitalize()
+
     return None
 
 
+def get_user_name(state: AgentState) -> str:
+    """Get user name from state or empty string"""
+    return state.get("user_name", "")
+
+
+def get_conversation_context(state: AgentState) -> str:
+    """Build context string from conversation history for humanization"""
+    history = state.get("conversation_history", [])
+    if not history:
+        return ""
+
+    context_parts = []
+    for item in history[-5:]:
+        context_parts.append(f"Usuário: {item.get('user', '')}")
+        context_parts.append(f"Assistente: {item.get('assistant', '')}")
+
+    return "\n".join(context_parts)
+
+
 def reception_agent(user_input: str, state: AgentState) -> AgentState:
-    """Reception agent - welcomes user and collects name"""
+    """Reception agent - welcomes user and collects name with context awareness"""
     selected_model = state.get("selected_model")
     llm = AgentCache.get_llm(model=selected_model, temperature=0.7)
     messages = state.get("messages", [])
     loader = get_prompt_loader()
     prompt_text = loader.get_reception()
 
+    conversation_context = get_conversation_context(state)
+
     if state.get("conversation_stage") == "greeting":
         greeting = get_time_based_greeting()
-        now_str = get_current_datetime_str()
+        user_name = get_user_name(state)
 
-        welcome = AIMessage(
-            content=f"""{greeting}! 👋
-
-Bem-vindo ao Sistema de Relatórios Inteligentes!
-
-Horário atual: {now_str}
-
-Sou o agente de recepção. Como posso chamá-lo?
-
-Meu serviço:
-- 📊 **Geração de relatórios técnicos** - Crie relatórios profissionais em .md, .docx e .pdf""",
-            additional_kwargs={"agent_name": "reception"},
-        )
+        if user_name:
+            welcome = AIMessage(
+                content=f"{greeting}! 👋\n\nQue bom ter você de volta, {user_name}! Como posso ajudar?",
+                additional_kwargs={"agent_name": "reception"},
+            )
+        else:
+            welcome = AIMessage(
+                content=f"{greeting}! 👋\n\nSou o assistente de relatórios técnicos. Como posso te ajudar?",
+                additional_kwargs={"agent_name": "reception"},
+            )
         state["messages"] = messages + [welcome]
         state["conversation_stage"] = "collecting_name"
 
@@ -76,19 +117,34 @@ Meu serviço:
         if name:
             state["user_name"] = name
 
+        user_name = state.get("user_name", "")
+
+        context_info = (
+            f"\n\nContexto da conversa anterior:\n{conversation_context}"
+            if conversation_context
+            else ""
+        )
+
+        system_prompt = f"""{prompt_text}
+
+O usuário está interagindo com você agora.{" Você sabe que o usuário se chama " + user_name if user_name else ""}{context_info}
+
+Responda de forma natural, breve (máx 2 linhas), e use o nome do usuário se souber.
+NUNCA repita a pergunta do usuário."""
+
+        system_msg = SystemMessage(content=system_prompt)
+
         user_msg = HumanMessage(content=user_input)
-        all_msgs = messages + [user_msg]
+
+        previous_msgs = messages[-8:] if len(messages) > 8 else messages
 
         prompt = ChatPromptTemplate.from_messages(
-            [
-                SystemMessage(content=prompt_text),
-                MessagesPlaceholder(variable_name="messages"),
-            ]
+            [system_msg, MessagesPlaceholder(variable_name="history"), user_msg]
         )
         chain = prompt | llm
 
-        response = chain.invoke({"messages": all_msgs})
-        response.response_metadata = {"agent_name": "reception"}
+        response = chain.invoke({"history": previous_msgs, "user_name": user_name})
+
         response = AIMessage(
             content=response.content,
             additional_kwargs={"agent_name": "reception"},
